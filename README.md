@@ -1,40 +1,47 @@
 # Viron Packages
 
-Official XBPS binary package repository for Viron OS.
+Official signed XBPS binary package repository for Viron OS.
 
-## Purpose
+## Current package versions
 
-This repository contains the infrastructure used to build, validate, sign,
-index, and publish native XBPS packages for Viron OS.
+The signed XBPS repository index is the single source of truth for published package versions. Query it directly:
 
-Application source code remains in its respective source repositories.
-Package binaries and generated repository indexes are published artifacts,
-not Git-tracked source files.
+```sh
+xbps-query -Rs '<package-name>'
+xbps-query -R -p pkgver '<package-name>'
+```
 
-## Initial target
+For example:
 
+```sh
+xbps-query -R -p pkgver viron-emerald-glass-icons
+```
+
+This reports the exact version currently available to users from the configured Viron repository. Do not infer the current version from source tags, GitHub releases, local build directories, or README history.
+
+## Repository
+
+- Repository: `https://cossenic.github.io/viron-packages`
 - Architecture: `x86_64-musl`
 - Package format: XBPS
 - Package manager: XBPS
-- Initial package: Viron System Manager (VSM)
-- Source repository: `Cossenic/viron-system-manager-beta`
+- Git branch: `main` only
 
-## Repository layout
+## Publishing
 
-- `config/` — supported architectures and repository configuration
-- `packaging/xbps/` — XBPS packaging metadata and templates
-- `scripts/` — build, signing, indexing, and verification tools
-- `.github/workflows/` — automated CI and publishing workflows
+The Git repository is the canonical published repository. The signed package files and signed XBPS repository index are committed directly under `x86_64-musl/`. GitHub Pages deploys the contents of that directory from updates to `main`.
 
-## Publishing principles
+To publish an updated package:
 
-1. Build packages from verified source revisions.
-2. Validate package metadata and architecture.
-3. Sign packages using a protected private signing key.
-4. Generate and verify XBPS repository indexes.
-5. Publish packages and indexes outside Git history.
-6. Never commit private keys, credentials, or generated package binaries.
+1. Build the package using the Viron Void package templates.
+2. Sign the package with the Viron repository signing key.
+3. Add the package to the repository and regenerate/sign the repository index with `xbps-rindex`.
+4. Commit and push the updated `x86_64-musl/` repository contents to `main`.
 
-## Repository status
+Preserve all existing packages and signatures when updating the index. Never commit private signing keys or credentials.
 
-Infrastructure initialization. No packages have been published yet.
+## Versioning policy
+
+Each application has one authoritative XBPS package version, in the package metadata and signed repository index. Upgrade that version only when the application package itself is upgraded.
+
+No separate repository version numbers, release tags, or release archives are used. The repository index always identifies the current package versions available to users.
