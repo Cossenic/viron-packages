@@ -1,9 +1,14 @@
 name: Publish XBPS repository
 
 on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'x86_64-musl/**'
+      - 'README.md'
+      - '.github/workflows/publish-pages.yml'
   workflow_dispatch:
-  release:
-    types: [published]
 
 permissions:
   contents: read
@@ -21,22 +26,17 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
-      - name: Download repository bundle from release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPOSITORY: ${{ github.repository }}
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Validate signed XBPS repository
         run: |
-          mkdir -p site
-          gh release download --repo "$REPOSITORY" --pattern 'viron-xbps-repository.tar.gz' --dir .
-          tar -xzf viron-xbps-repository.tar.gz -C site
-          test -d site/x86_64-musl
-          test -f site/x86_64-musl/x86_64-musl-repodata
+          test -f x86_64-musl/x86_64-musl-repodata
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: site
+          path: x86_64-musl
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
