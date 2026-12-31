@@ -1,4 +1,4 @@
-name: Publish XBPS repository
+name: Publish XBPS repositories
 
 on:
   push:
@@ -6,6 +6,11 @@ on:
       - main
     paths:
       - 'x86_64-musl/**'
+      - 'enterprise/**'
+      - 'manifests/**'
+      - 'tools/**'
+      - 'keys/**'
+      - '.gitignore'
       - 'README.md'
       - '.github/workflows/publish-pages.yml'
   workflow_dispatch:
@@ -25,22 +30,274 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-      - name: Validate signed XBPS repository
+
+      - name: Validate Edge repository
         run: |
-          test -f x86_64-musl/x86_64-musl-repodata
+          test -s x86_64-musl/x86_64-musl-repodata
+
+      - name: Validate Viron package version convention
+        run: |
+          python3 - <<'PYTHON'
+          import re
+          from pathlib import Path
+
+          pattern = re.compile(
+              r"(?P<year>\d{2})\."
+              r"(?P<month>0[1-9]|1[0-2])\."
+              r"(?P<edition>01|02)\."
+              r"(?P<application>\d+(?:\.\d+)*)"
+              r"_(?P<revision>[1-9]\d*)"
+          )
+
+          repositories = {
+              Path("x86_64-musl"): "01",
+              Path("enterprise"): "02",
+          }
+
+          suffix = ".x86_64-musl.xbps"
+
+          # These archives were published before the Viron version
+          # convention was introduced. Preserve them without rewriting.
+          legacy_edge_packages = {
+              "viron-appearance-policy-26.12.1_1.x86_64-musl.xbps",
+              "viron-emerald-glass-icons-26.12.1_1.x86_64-musl.xbps",
+              "viron-emerald-sddm-1.0_1.x86_64-musl.xbps",
+              "viron-repository-bootstrap-1.0_1.x86_64-musl.xbps",
+          }
+
+          for repository, expected_edition in repositories.items():
+              if not repository.exists():
+                  continue
+
+              for package in sorted(repository.rglob("*.xbps")):
+                  if package.name.endswith(".sig2"):
+                      continue
+
+                  if not package.name.endswith(suffix):
+                      raise SystemExit(
+                          f"{package}: unexpected package architecture"
+                      )
+
+                  stem = package.name[:-len(suffix)]
+                  match = re.fullmatch(r".+-(\d{2}\..+)", stem)
+
+                  if not match:
+                      raise SystemExit(
+                          f"{package}: cannot extract Viron package version"
+                      )
+
+                  if (
+                      repository == Path("x86_64-musl")
+                      and package.name in legacy_edge_packages
+                  ):
+                      print(f"Accepted legacy Edge package: {package}")
+                      continue
+
+                  version = match.group(1)
+                  parsed = pattern.fullmatch(version)
+
+                  if not parsed:
+                      raise SystemExit(
+                          f"{package}: invalid Viron version {version}"
+                      )
+
+                  if parsed.group("edition") != expected_edition:
+                      raise SystemExit(
+                          f"{package}: edition {parsed.group('edition')} "
+                          f"does not match repository edition "
+                          f"{expected_edition}"
+                      )
+
+                  print(f"Validated package: {package} ({version})")
+          PYTHON
+
+      - name: Validate Enterprise manifests
+        run: |
+          python3 - <<'PYTHON'
+          import json
+          from pathlib import Path
+
+          root = Path("manifests/enterprise")
+
+          for manifest in sorted(root.glob("*/base-manifest.json")):
+              with manifest.open(encoding="utf-8") as stream:
+                  data = json.load(stream)
+
+              required = {
+                  "format_version", "edition", "edition_id", "baseline",
+                  "architecture", "status", "versioning", "base",
+                  "security", "applications"
+              }
+
+              missing = required - data.keys()
+              if missing:
+                  raise SystemExit(
+                      f"{manifest}: missing fields: {sorted(missing)}"
+                  )
+
+              if data["edition"] != "enterprise":
+                  raise SystemExit(f"{manifest}: invalid edition")
+
+              if data["edition_id"] != "02":
+                  raise SystemExit(f"{manifest}: Enterprise edition ID must be 02")
+
+              if manifest.parent.name != data["baseline"]:
+                  raise SystemExit(f"{manifest}: baseline directory mismatch")
+
+              if data["architecture"] != "x86_64-musl":
+                  raise SystemExit(f"{manifest}: unexpected architecture")
+
+              versioning = data["versioning"]
+
+              if versioning.get("format") != (
+                  "YY.MM.EDITION_ID.APPLICATION_VERSION_REVISION"
+              ):
+                  raise SystemExit(f"{manifest}: invalid versioning format")
+
+              if versioning.get("edition_id") != "02":
+                  raise SystemExit(f"{manifest}: invalid versioning edition ID")
+
+              print(f"Validated manifest: {manifest}")
+          PYTHON
+
+      - name: Validate repository package signatures
+        run: |
+          python3 - <<'PYTHON'
+          from pathlib import Path
+
+          repositories = [
+              Path("x86_64-musl"),
+              Path("enterprise/E1/base/x86_64-musl"),
+              Path("enterprise/E1/security/x86_64-musl"),
+              Path("enterprise/E1/apps/x86_64-musl"),
+          ]
+
+          for repository in repositories:
+              if not repository.is_dir():
+                  if repository == Path("x86_64-musl"):
+                      raise SystemExit(f"Missing Edge repository: {repository}")
+                  print(f"Enterprise repository not initialized: {repository}")
+                  continue
+
+              packages = sorted(repository.glob("*.xbps"))
+
+              for package in packages:
+                  signature = Path(str(package) + ".sig2")
+
+                  if not signature.is_file() or signature.stat().st_size == 0:
+                      raise SystemExit(
+                          f"Missing or empty package signature: {signature}"
+                      )
+
+                  print(f"Signature sidecar present: {package.name}")
+
+              if packages:
+                  index = repository / "x86_64-musl-repodata"
+
+                  if not index.is_file() or index.stat().st_size == 0:
+                      raise SystemExit(
+                          f"Missing or empty repository index: {index}"
+                      )
+
+                  print(f"Repository index present: {index}")
+
+              elif repository == Path("x86_64-musl"):
+                  raise SystemExit("Edge repository contains no packages.")
+
+          print("Repository artifact validation passed.")
+          PYTHON
+
+      - name: Verify repositories with native XBPS
+        run: |
+          docker run --rm \\
+            --entrypoint /bin/sh \\
+            -v "$GITHUB_WORKSPACE:/repo:ro" \\
+            ghcr.io/void-linux/void-musl:20261101r2 \\
+            -c '
+              set -eu
+              cd /repo
+
+              root=$(mktemp -d)
+              cache=$(mktemp -d)
+              trap "rm -rf \"$root\" \"$cache\"" EXIT
+
+              mkdir -p "$root/var/db/xbps/keys"
+
+              # Retain Void Linux trust and add the Viron repository key.
+              cp -a /var/db/xbps/keys/. "$root/var/db/xbps/keys/"
+
+              install -m 0644 \\
+                /repo/keys/4c:db:37:9e:68:37:ad:ad:57:c1:bb:12:18:eb:26:a5.plist \\
+                "$root/var/db/xbps/keys/4c:db:37:9e:68:37:ad:ad:57:c1:bb:12:18:eb:26:a5.plist"
+
+              verify_repository() {
+                repository="$1"
+
+                if [ ! -d "$repository" ]; then
+                  echo "Repository not initialized: $repository"
+                  return 0
+                fi
+
+                found=0
+
+                for archive in "$repository"/*.xbps; do
+                  [ -f "$archive" ] || continue
+                  found=1
+
+                  pkgver=$(xbps-uhelper binpkgver "$archive")
+
+                  echo "Verifying exact package: $pkgver"
+                  echo "Repository: $repository"
+
+                  xbps-install \\
+                    --rootdir "$root" \\
+                    --cachedir "$cache" \\
+                    --sync \\
+                    --download-only \\
+                    --yes \\
+                    --repository "file:///repo/$repository" \\
+                    --repository "https://repo-default.voidlinux.org/current/musl" \\
+                    "$pkgver"
+                done
+
+                if [ "$found" -eq 0 ]; then
+                  echo "No packages to verify in $repository"
+                fi
+              }
+
+              verify_repository x86_64-musl
+              verify_repository enterprise/E1/base/x86_64-musl
+              verify_repository enterprise/E1/security/x86_64-musl
+              verify_repository enterprise/E1/apps/x86_64-musl
+
+              echo "Native XBPS verification completed successfully."
+            '
+
       - name: Configure Pages
         uses: actions/configure-pages@v5
+
       - name: Prepare Pages directory
         run: |
           mkdir -p site
           cp -a x86_64-musl site/
+
+          if [ -d enterprise ]; then
+            cp -a enterprise site/
+          fi
+
+          if [ -d manifests ]; then
+            cp -a manifests site/
+          fi
+
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
           path: site
+
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4

@@ -7,6 +7,7 @@
 *-repodata
 *-repodata.sig
 *.plist
+!keys/4c:db:37:9e:68:37:ad:ad:57:c1:bb:12:18:eb:26:a5.plist
 
 # Build and staging output
 build/

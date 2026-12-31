@@ -1,0 +1,38 @@
+{
+  "format_version": 1,
+  "edition": "enterprise",
+  "edition_id": "02",
+  "baseline": "E1",
+  "architecture": "x86_64-musl",
+  "status": "planning",
+  "created": null,
+  "versioning": {
+    "format": "YY.MM.EDITION_ID.APPLICATION_VERSION_REVISION",
+    "edition_id": "02",
+    "package_revision_separator": "_",
+    "application_version_separator": "."
+  },
+  "support": {
+    "policy": "long-term",
+    "minimum_target_years": 5,
+    "start_date": null,
+    "end_date": null
+  },
+  "base": {
+    "frozen": true,
+    "packages": []
+  },
+  "security": {
+    "delivery": "administrator-approval",
+    "packages": []
+  },
+  "applications": {
+    "delivery": "curated",
+    "packages": []
+  },
+  "notes": [
+    "Planning manifest. E1 is not a released Enterprise baseline.",
+    "Populate package records only after the baseline has been built and validated.",
+    "Enterprise package versions must use edition ID 02."
+  ]
+}
