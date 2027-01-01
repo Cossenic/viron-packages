@@ -9,6 +9,7 @@ on:
       - 'enterprise/**'
       - 'manifests/**'
       - 'tools/**'
+      - 'specifications/**'
       - 'keys/**'
       - '.gitignore'
       - 'README.md'
@@ -210,6 +211,30 @@ jobs:
 
           print("Repository artifact validation passed.")
           PYTHON
+
+      - name: Verify SEBA publication authorizations
+        env:
+          SEBA_PUBLIC_KEY_PEM: ${{ vars.SEBA_PUBLIC_KEY_PEM }}
+          SEBA_PUBLIC_KEY_ID: ${{ vars.SEBA_PUBLIC_KEY_ID }}
+        run: |
+          if ! find x86_64-musl enterprise -type f -name '*.viron.json' -print -quit 2>/dev/null | grep -q .; then
+            echo "No SEBA manifests present; legacy packages remain unaffected."
+            exit 0
+          fi
+
+          if [ -z "$SEBA_PUBLIC_KEY_PEM" ] || [ -z "$SEBA_PUBLIC_KEY_ID" ]; then
+            echo "::error::SEBA_PUBLIC_KEY_PEM and SEBA_PUBLIC_KEY_ID repository variables are required when SEBA manifests are published."
+            exit 1
+          fi
+
+          python3 -m pip install --disable-pip-version-check jsonschema
+          printf '%s\n' "$SEBA_PUBLIC_KEY_PEM" > "$RUNNER_TEMP/seba-public.pem"
+          chmod 600 "$RUNNER_TEMP/seba-public.pem"
+
+          python3 tools/verify-publication-manifests.py \
+            --repo-root . \
+            --public-key "$RUNNER_TEMP/seba-public.pem" \
+            --key-id "$SEBA_PUBLIC_KEY_ID"
 
       - name: Verify repositories with native XBPS
         run: |
