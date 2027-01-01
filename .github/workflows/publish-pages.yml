@@ -213,10 +213,10 @@ jobs:
 
       - name: Verify repositories with native XBPS
         run: |
-          docker run --rm \\
-            --entrypoint /bin/sh \\
-            -v "$GITHUB_WORKSPACE:/repo:ro" \\
-            ghcr.io/void-linux/void-musl:20261101r2 \\
+          docker run --rm \
+            --entrypoint /bin/sh \
+            -v "$GITHUB_WORKSPACE:/repo:ro" \
+            ghcr.io/void-linux/void-musl:20261101r2 \
             -c '
               set -eu
               cd /repo
@@ -230,8 +230,8 @@ jobs:
               # Retain Void Linux trust and add the Viron repository key.
               cp -a /var/db/xbps/keys/. "$root/var/db/xbps/keys/"
 
-              install -m 0644 \\
-                /repo/keys/4c:db:37:9e:68:37:ad:ad:57:c1:bb:12:18:eb:26:a5.plist \\
+              install -m 0644 \
+                /repo/keys/4c:db:37:9e:68:37:ad:ad:57:c1:bb:12:18:eb:26:a5.plist \
                 "$root/var/db/xbps/keys/4c:db:37:9e:68:37:ad:ad:57:c1:bb:12:18:eb:26:a5.plist"
 
               verify_repository() {
@@ -253,14 +253,14 @@ jobs:
                   echo "Verifying exact package: $pkgver"
                   echo "Repository: $repository"
 
-                  xbps-install \\
-                    --rootdir "$root" \\
-                    --cachedir "$cache" \\
-                    --sync \\
-                    --download-only \\
-                    --yes \\
-                    --repository "file:///repo/$repository" \\
-                    --repository "https://repo-default.voidlinux.org/current/musl" \\
+                  xbps-install \
+                    --rootdir "$root" \
+                    --cachedir "$cache" \
+                    --sync \
+                    --download-only \
+                    --yes \
+                    --repository "file:///repo/$repository" \
+                    --repository "https://repo-default.voidlinux.org/current/musl" \
                     "$pkgver"
                 done
 
