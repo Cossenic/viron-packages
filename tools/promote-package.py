@@ -95,7 +95,7 @@ def verify_package(source, package_name, package_version):
         )
 
 
-def validate_publication(source, target, manifest_path, signature_path, public_key, key_id):
+def validate_publication(source, target, manifest_path, signature_path, public_key, key_id, package_name, package_version):
     raw = manifest_path.read_bytes()
     data = json.loads(raw)
     if not signature_path.is_file() or signature_path.stat().st_size == 0:
@@ -119,8 +119,8 @@ def validate_publication(source, target, manifest_path, signature_path, public_k
     }[target]
     expected = {
         "filename": source.name,
-        "name": output(["xbps-uhelper", "pkgname", str(source)]),
-        "version": output(["xbps-uhelper", "binpkgver", str(source)]).split("-", 1)[-1],
+        "name": package_name,
+        "version": package_version,
         "architecture": ARCH,
         "edition_id": EDITIONS[target],
     }
@@ -292,7 +292,8 @@ def main():
             if not public_key.is_file():
                 raise RuntimeError(f"Trusted SEBA public key not found: {public_key}")
             publication = validate_publication(
-                source, args.target, manifest, manifest_signature, public_key, args.seba_key_id
+                source, args.target, manifest, manifest_signature, public_key, args.seba_key_id,
+                package_name, package_version
             )
         else:
             print("Legacy promotion mode: no SEBA authorization manifest supplied.")
