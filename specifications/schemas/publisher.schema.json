@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://viron.example/specifications/schemas/publisher.schema.json",
+  "title": "Viron Publisher",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "id",
+    "display_name",
+    "publisher_type"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "display_name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 160
+    },
+    "publisher_type": {
+      "enum": [
+        "individual",
+        "organization"
+      ]
+    },
+    "website": {
+      "type": "string",
+      "format": "uri"
+    },
+    "verification_status": {
+      "enum": [
+        "unverified",
+        "pending",
+        "verified",
+        "suspended"
+      ]
+    },
+    "verified_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    }
+  }
+}

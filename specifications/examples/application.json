@@ -1,0 +1,9 @@
+{
+  "schema_version": "1.0",
+  "id": "8f31c2a7-5e49-4f62-9d13-71c4a8b62e10",
+  "name": "Example Application",
+  "description": "Illustrative Viron application record. Replace with verified application information.",
+  "category": "system",
+  "license": "GPL-3.0-or-later",
+  "publisher_id": "2a6f0b15-5e37-4b2d-9e1d-72c94a6a1f30"
+}

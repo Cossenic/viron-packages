@@ -1,0 +1,16 @@
+{
+  "schema_version": "1.0",
+  "id": "d3a3d87c-79d2-4a54-ae89-3c99e4e5f120",
+  "application_id": "8f31c2a7-5e49-4f62-9d13-71c4a8b62e10",
+  "application_version": "2.1",
+  "release_date": "2027-01-01",
+  "package_builds": [
+    {
+      "id": "b1c3c76f-aeb4-4c4d-8e95-1f2d0a6c9b44",
+      "package_name": "example-application",
+      "package_version": "27.01.01.2.1_1",
+      "edition_id": "01",
+      "architecture": "x86_64-musl"
+    }
+  ]
+}

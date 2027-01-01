@@ -1,0 +1,200 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://viron.example/specifications/schemas/package-build.schema.json",
+  "title": "Viron Package Build Publication Record",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "id",
+    "application_id",
+    "release_id",
+    "package_name",
+    "package_version",
+    "edition_id",
+    "architecture",
+    "repository",
+    "sha256",
+    "artifact_uri",
+    "compatibility",
+    "publication_status",
+    "signature"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "application_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "release_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "package_name": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9+._-]*$"
+    },
+    "package_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "edition_id": {
+      "enum": [
+        "01",
+        "02"
+      ]
+    },
+    "architecture": {
+      "type": "string",
+      "minLength": 1
+    },
+    "repository": {
+      "enum": [
+        "edge",
+        "enterprise/E1/base",
+        "enterprise/E1/security",
+        "enterprise/E1/apps"
+      ]
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[a-fA-F0-9]{64}$"
+    },
+    "artifact_uri": {
+      "type": "string",
+      "format": "uri"
+    },
+    "compatibility": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "minimum_viron_version"
+      ],
+      "properties": {
+        "minimum_viron_version": {
+          "type": "string"
+        },
+        "maximum_viron_version": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "publication_status": {
+      "enum": [
+        "unpublished",
+        "published",
+        "withdrawn",
+        "deprecated"
+      ]
+    },
+    "enterprise_review": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "not_requested",
+            "pending",
+            "approved",
+            "rejected",
+            "revoked"
+          ]
+        },
+        "reviewed_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "reviewer_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "notes": {
+          "type": "string"
+        }
+      }
+    },
+    "signature": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "algorithm",
+        "key_fingerprint",
+        "verification_status"
+      ],
+      "properties": {
+        "algorithm": {
+          "type": "string"
+        },
+        "key_fingerprint": {
+          "type": "string"
+        },
+        "verification_status": {
+          "enum": [
+            "unverified",
+            "verified",
+            "invalid"
+          ]
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "edition_id": {
+            "const": "01"
+          }
+        },
+        "required": [
+          "edition_id"
+        ]
+      },
+      "then": {
+        "properties": {
+          "repository": {
+            "const": "edge"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "edition_id": {
+            "const": "02"
+          }
+        },
+        "required": [
+          "edition_id"
+        ]
+      },
+      "then": {
+        "properties": {
+          "repository": {
+            "enum": [
+              "enterprise/E1/base",
+              "enterprise/E1/security",
+              "enterprise/E1/apps"
+            ]
+          }
+        },
+        "required": [
+          "enterprise_review"
+        ]
+      }
+    }
+  ]
+}
