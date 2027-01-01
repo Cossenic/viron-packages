@@ -74,30 +74,30 @@ jobs:
                   continue
 
               for package in sorted(repository.rglob("*.xbps")):
-                  if package.name.endswith(".sig2"):
-                      continue
+              if package.name.endswith(".sig2"):
+                  continue
 
-                  if not package.name.endswith(suffix):
-                      raise SystemExit(
-                          f"{package}: unexpected package architecture"
-                      )
+              if not package.name.endswith(suffix):
+                  raise SystemExit(
+                      f"{package}: unexpected package architecture"
+                  )
 
-                  stem = package.name[:-len(suffix)]
-                  match = re.fullmatch(r".+-(\d{2}\..+)", stem)
+              if (
+                  repository == Path("x86_64-musl")
+                  and package.name in legacy_edge_packages
+              ):
+                  print(f"Accepted legacy Edge package: {package}")
+                  continue
 
-                  if not match:
-                      raise SystemExit(
-                          f"{package}: cannot extract Viron package version"
-                      )
+              stem = package.name[:-len(suffix)]
+              match = re.fullmatch(r".+-(\\d{2}\\..+)", stem)
 
-                  if (
-                      repository == Path("x86_64-musl")
-                      and package.name in legacy_edge_packages
-                  ):
-                      print(f"Accepted legacy Edge package: {package}")
-                      continue
+              if not match:
+                  raise SystemExit(
+                      f"{package}: cannot extract Viron package version"
+                  )
 
-                  version = match.group(1)
+              version = match.group(1)
                   parsed = pattern.fullmatch(version)
 
                   if not parsed:
