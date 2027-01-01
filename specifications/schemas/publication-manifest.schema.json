@@ -238,7 +238,8 @@
           "enterprise_approval": {
             "properties": {
               "package_build_id": {
-                "const": "INVALID_SENTINEL"
+                "type": "string",
+                "format": "uuid"
               }
             }
           }
