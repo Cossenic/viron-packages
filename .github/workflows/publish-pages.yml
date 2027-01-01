@@ -212,6 +212,11 @@ jobs:
           print("Repository artifact validation passed.")
           PYTHON
 
+      - name: Test SEBA publication manifest verification
+        run: |
+          python3 -m pip install --disable-pip-version-check jsonschema
+          python3 tests/test-publication-manifests.py
+
       - name: Verify SEBA publication authorizations
         env:
           SEBA_PUBLIC_KEY_PEM: ${{ vars.SEBA_PUBLIC_KEY_PEM }}
@@ -227,7 +232,6 @@ jobs:
             exit 1
           fi
 
-          python3 -m pip install --disable-pip-version-check jsonschema
           printf '%s\n' "$SEBA_PUBLIC_KEY_PEM" > "$RUNNER_TEMP/seba-public.pem"
           chmod 600 "$RUNNER_TEMP/seba-public.pem"
 
