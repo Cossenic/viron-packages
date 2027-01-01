@@ -150,9 +150,11 @@ class PublicationManifestTests:
         manifest = next(self.repo.rglob("*.viron.json"))
         data = json.loads(manifest.read_text())
         data.pop("enterprise_approval")
-        manifest.write_text(json.dumps(data))
-        # The signature is now invalid as well; either rejection is safe.
-        self.verify(success=False)
+        manifest.write_text(json.dumps(data, separators=(",", ":")))
+        signature = Path(str(manifest) + ".sig")
+        run(["openssl", "pkeyutl", "-sign", "-rawin", "-inkey",
+             str(self.private_key), "-in", str(manifest), "-out", str(signature)])
+        result = self.verify(success=False)
 
     def test_malformed_json_rejected(self):
         _, manifest, _, _ = self.fixture()
