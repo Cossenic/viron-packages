@@ -289,7 +289,7 @@ jobs:
                     --sync \
                     --download-only \
                     --yes \
-                    --repository "file:///repo/$repository" \
+                    --repository "$PWD/$repository" \
                     --repository "https://repo-default.voidlinux.org/current/musl" \
                     "$pkgver"
                 done
