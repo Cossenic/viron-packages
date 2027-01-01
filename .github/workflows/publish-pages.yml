@@ -219,6 +219,7 @@ jobs:
             ghcr.io/void-linux/void-musl:20261101r2 \
             -c '
               set -eu
+              export XBPS_ARCH=x86_64-musl
               cd /repo
 
               root=$(mktemp -d)
