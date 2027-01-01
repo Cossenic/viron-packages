@@ -39,7 +39,7 @@ def run(command, *, success=True):
     return result
 
 
-def make_manifest(archive_bytes, *, edition="01", destination=DESTINATION):
+def make_manifest(archive_bytes, *, edition="01", destination=DESTINATION, archive_name=ARCHIVE):
     package_build_id = uid()
     data = {
         "schema_version": "1.0",
@@ -49,7 +49,7 @@ def make_manifest(archive_bytes, *, edition="01", destination=DESTINATION):
         "release_id": uid(),
         "package_build_id": package_build_id,
         "package": {
-            "filename": ARCHIVE,
+            "filename": archive_name,
             "name": "viron-test",
             "version": "27.01.01.1.1_1",
             "architecture": "x86_64-musl",
@@ -97,11 +97,12 @@ class PublicationManifestTests:
         }[destination]
         target = self.repo / directory
         target.mkdir(parents=True, exist_ok=True)
-        archive = target / ARCHIVE
+        archive_name = ARCHIVE if edition == "01" else ARCHIVE.replace("27.01.01.", "27.01.02.")
+        archive = target / archive_name
         archive.write_bytes(archive_bytes)
-        manifest = target / (ARCHIVE + ".viron.json")
+        manifest = target / (archive_name + ".viron.json")
         signature = Path(str(manifest) + ".sig")
-        data = make_manifest(archive_bytes, edition=edition, destination=destination)
+        data = make_manifest(archive_bytes, edition=edition, destination=destination, archive_name=archive_name)
         raw = json.dumps(data, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
         manifest.write_bytes(raw)
         run(["openssl", "pkeyutl", "-sign", "-rawin", "-inkey",
