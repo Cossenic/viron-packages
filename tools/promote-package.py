@@ -9,9 +9,12 @@ import shutil
 import subprocess
 import sys
 import tempfile
+
+import jsonschema
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+PUBLICATION_SCHEMA = ROOT / "specifications/schemas/publication-manifest.schema.json"
 KEY = Path.home() / ".config/viron/xbps/repository-private.pem"
 SIGNER = "Cossenic Ltd - Viron OS"
 ARCH = "x86_64-musl"
@@ -96,11 +99,23 @@ def verify_package(source, package_name, package_version):
 
 
 def validate_publication(source, target, manifest_path, signature_path, public_key, key_id, package_name, package_version):
-    raw = manifest_path.read_bytes()
-    data = json.loads(raw)
-    if not signature_path.is_file() or signature_path.stat().st_size == 0:
-        raise RuntimeError("SEBA detached signature is missing or empty.")
+    if not manifest_path.is_file() or manifest_path.is_symlink():
+        raise RuntimeError(f"SEBA publication manifest is missing or unsafe: {manifest_path}")
+    if not signature_path.is_file() or signature_path.is_symlink() or signature_path.stat().st_size == 0:
+        raise RuntimeError("SEBA detached signature is missing, empty or unsafe.")
+    if not public_key.is_file() or public_key.is_symlink():
+        raise RuntimeError(f"Trusted SEBA public key is missing or unsafe: {public_key}")
 
+    raw = manifest_path.read_bytes()
+    try:
+        data = json.loads(raw)
+    except (UnicodeDecodeError, json.JSONDecodeError) as error:
+        raise RuntimeError(f"SEBA publication manifest is not valid UTF-8 JSON: {error}") from error
+
+    schema = json.loads(PUBLICATION_SCHEMA.read_text(encoding="utf-8"))
+    jsonschema.Draft202012Validator(
+        schema, format_checker=jsonschema.FormatChecker()
+    ).validate(data)
     signing = data.get("signing", {})
     if signing.get("algorithm") != "Ed25519" or signing.get("key_id") != key_id:
         raise RuntimeError("SEBA signing algorithm or trusted key ID mismatch.")
@@ -145,7 +160,11 @@ def validate_publication(source, target, manifest_path, signature_path, public_k
     elif "enterprise_approval" in data:
         raise RuntimeError("Edge publication must not contain Enterprise approval.")
 
-    digest = hashlib.sha256(source.read_bytes()).hexdigest()
+    digest = hashlib.sha256()
+    with source.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    digest = digest.hexdigest()
     if package.get("sha256") != digest:
         raise RuntimeError("Package SHA-256 does not match SEBA publication manifest.")
     return manifest_path, signature_path
@@ -289,8 +308,6 @@ def main():
             manifest = args.manifest.expanduser().resolve()
             manifest_signature = args.manifest_signature.expanduser().resolve()
             public_key = args.seba_public_key.expanduser().resolve()
-            if not public_key.is_file():
-                raise RuntimeError(f"Trusted SEBA public key not found: {public_key}")
             publication = validate_publication(
                 source, args.target, manifest, manifest_signature, public_key, args.seba_key_id,
                 package_name, package_version
