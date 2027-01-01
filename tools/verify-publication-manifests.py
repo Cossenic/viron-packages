@@ -80,13 +80,13 @@ def verify_one(manifest_path, root, public_key, trusted_key_id, schema):
     if not archive_name.endswith(suffix):
         fail(f"{manifest_path}: unexpected archive architecture or suffix")
     stem = archive_name[:-len(suffix)]
-    match = re.fullmatch(r"(?P<name>.+)-(?P<version>\\d{2}\\..+)", stem)
+    match = re.fullmatch(r"(?P<name>.+)-(?P<version>\d{2}\..+)", stem)
     if not match:
         fail(f"{manifest_path}: cannot parse package name and version")
     version_pattern = re.compile(
-        r"(?P<year>\\d{2})\\.(?P<month>0[1-9]|1[0-2])\\."
-        r"(?P<edition>01|02)\\.(?P<application>\\d+(?:\\.\\d+)*)"
-        r"_(?P<revision>[1-9]\\d*)"
+        r"(?P<year>\d{2})\.(?P<month>0[1-9]|1[0-2])\."
+        r"(?P<edition>01|02)\.(?P<application>\d+(?:\.\d+)*)"
+        r"_(?P<revision>[1-9]\d*)"
     )
     version = version_pattern.fullmatch(match.group("version"))
     if not version:
