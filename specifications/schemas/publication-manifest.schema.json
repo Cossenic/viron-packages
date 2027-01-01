@@ -1,0 +1,252 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cossenic.github.io/viron-packages/specifications/schemas/publication-manifest.schema.json",
+  "title": "SEBA Signed Publication Manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "authorization_id",
+    "application_id",
+    "publisher_id",
+    "release_id",
+    "package_build_id",
+    "package",
+    "destination",
+    "decision",
+    "publisher",
+    "signing"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "authorization_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "application_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "publisher_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "release_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "package_build_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "package": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "filename",
+        "name",
+        "version",
+        "architecture",
+        "edition_id",
+        "sha256"
+      ],
+      "properties": {
+        "filename": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9+._-]*$"
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "architecture": {
+          "const": "x86_64-musl"
+        },
+        "edition_id": {
+          "enum": [
+            "01",
+            "02"
+          ]
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      }
+    },
+    "destination": {
+      "enum": [
+        "edge",
+        "enterprise/E1/base",
+        "enterprise/E1/security",
+        "enterprise/E1/apps"
+      ]
+    },
+    "decision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "authorized_at"
+      ],
+      "properties": {
+        "status": {
+          "const": "published"
+        },
+        "authorized_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "publisher": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "verification_status"
+      ],
+      "properties": {
+        "verification_status": {
+          "const": "verified"
+        }
+      }
+    },
+    "enterprise_approval": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "approval_id",
+        "status",
+        "reviewer_id",
+        "approved_at",
+        "package_build_id",
+        "destination"
+      ],
+      "properties": {
+        "approval_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "status": {
+          "const": "approved"
+        },
+        "reviewer_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "approved_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "package_build_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "destination": {
+          "enum": [
+            "enterprise/E1/base",
+            "enterprise/E1/security",
+            "enterprise/E1/apps"
+          ]
+        }
+      }
+    },
+    "signing": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "algorithm",
+        "key_id"
+      ],
+      "properties": {
+        "algorithm": {
+          "const": "Ed25519"
+        },
+        "key_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "package": {
+            "properties": {
+              "edition_id": {
+                "const": "01"
+              }
+            },
+            "required": [
+              "edition_id"
+            ]
+          }
+        },
+        "required": [
+          "package"
+        ]
+      },
+      "then": {
+        "properties": {
+          "destination": {
+            "const": "edge"
+          }
+        },
+        "not": {
+          "required": [
+            "enterprise_approval"
+          ]
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "package": {
+            "properties": {
+              "edition_id": {
+                "const": "02"
+              }
+            },
+            "required": [
+              "edition_id"
+            ]
+          }
+        },
+        "required": [
+          "package"
+        ]
+      },
+      "then": {
+        "properties": {
+          "destination": {
+            "enum": [
+              "enterprise/E1/base",
+              "enterprise/E1/security",
+              "enterprise/E1/apps"
+            ]
+          },
+          "enterprise_approval": {
+            "properties": {
+              "package_build_id": {
+                "const": "INVALID_SENTINEL"
+              }
+            }
+          }
+        },
+        "required": [
+          "enterprise_approval"
+        ]
+      }
+    }
+  ]
+}
