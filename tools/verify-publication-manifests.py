@@ -4,6 +4,7 @@
 import argparse
 import hashlib
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -44,7 +45,7 @@ def verify_one(manifest_path, root, public_key, trusted_key_id, schema):
         import jsonschema
     except ImportError:
         fail("Python package 'jsonschema' is required (install with: python3 -m pip install jsonschema)")
-    jsonschema.Draft202012Validator(schema).validate(data)
+    jsonschema.Draft202012Validator(schema, format_checker=jsonschema.FormatChecker()).validate(data)
 
     package = data["package"]
     destination = data["destination"]
@@ -75,8 +76,25 @@ def verify_one(manifest_path, root, public_key, trusted_key_id, schema):
     archive_name = str(manifest_path.name)[:-len(MANIFEST_SUFFIX)]
     if package["filename"] != archive_name:
         fail(f"{manifest_path}: manifest filename does not match archive")
-    if not archive_name.endswith(".x86_64-musl.xbps"):
+    suffix = ".x86_64-musl.xbps"
+    if not archive_name.endswith(suffix):
         fail(f"{manifest_path}: unexpected archive architecture or suffix")
+    stem = archive_name[:-len(suffix)]
+    match = re.fullmatch(r"(?P<name>.+)-(?P<version>\\d{2}\\..+)", stem)
+    if not match:
+        fail(f"{manifest_path}: cannot parse package name and version")
+    version_pattern = re.compile(
+        r"(?P<year>\\d{2})\\.(?P<month>0[1-9]|1[0-2])\\."
+        r"(?P<edition>01|02)\\.(?P<application>\\d+(?:\\.\\d+)*)"
+        r"_(?P<revision>[1-9]\\d*)"
+    )
+    version = version_pattern.fullmatch(match.group("version"))
+    if not version:
+        fail(f"{manifest_path}: invalid Viron package version")
+    if match.group("name") != package["name"] or match.group("version") != package["version"]:
+        fail(f"{manifest_path}: package name/version do not match archive filename")
+    if version.group("edition") != package["edition_id"]:
+        fail(f"{manifest_path}: package edition does not match its version")
 
     archive = root / expected_dir / archive_name
     if not archive.is_file():
