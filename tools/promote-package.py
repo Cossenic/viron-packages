@@ -336,7 +336,7 @@ def main():
 
         promote(source, destination, publication)
 
-    except (ValueError, RuntimeError, OSError, subprocess.CalledProcessError) as error:
+    except (ValueError, RuntimeError, OSError, subprocess.CalledProcessError, jsonschema.ValidationError) as error:
         sys.exit(f"PROMOTION FAILED: {error}")
 
 
