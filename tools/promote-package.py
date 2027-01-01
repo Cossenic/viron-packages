@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 
 import argparse
+import hashlib
+import json
 import os
 import re
 import shutil
@@ -93,7 +95,63 @@ def verify_package(source, package_name, package_version):
         )
 
 
-def promote(source, destination):
+def validate_publication(source, target, manifest_path, signature_path, public_key, key_id):
+    raw = manifest_path.read_bytes()
+    data = json.loads(raw)
+    if not signature_path.is_file() or signature_path.stat().st_size == 0:
+        raise RuntimeError("SEBA detached signature is missing or empty.")
+
+    signing = data.get("signing", {})
+    if signing.get("algorithm") != "Ed25519" or signing.get("key_id") != key_id:
+        raise RuntimeError("SEBA signing algorithm or trusted key ID mismatch.")
+
+    run([
+        "openssl", "pkeyutl", "-verify", "-pubin", "-inkey", str(public_key),
+        "-rawin", "-in", str(manifest_path), "-sigfile", str(signature_path),
+    ])
+
+    package = data.get("package", {})
+    destination_name = {
+        "edge": "edge",
+        "e1-base": "enterprise/E1/base",
+        "e1-security": "enterprise/E1/security",
+        "e1-apps": "enterprise/E1/apps",
+    }[target]
+    expected = {
+        "filename": source.name,
+        "name": output(["xbps-uhelper", "pkgname", str(source)]),
+        "version": output(["xbps-uhelper", "binpkgver", str(source)]).split("-", 1)[-1],
+        "architecture": ARCH,
+        "edition_id": EDITIONS[target],
+    }
+    for field, value in expected.items():
+        if package.get(field) != value:
+            raise RuntimeError(f"SEBA manifest {field} mismatch: expected {value!r}, got {package.get(field)!r}.")
+    if data.get("destination") != destination_name:
+        raise RuntimeError("SEBA manifest destination does not match promotion target.")
+    if data.get("decision", {}).get("status") != "published":
+        raise RuntimeError("SEBA has not authorized publication.")
+    if data.get("publisher", {}).get("verification_status") != "verified":
+        raise RuntimeError("SEBA publisher is not verified.")
+
+    if EDITIONS[target] == "02":
+        approval = data.get("enterprise_approval")
+        if not approval or approval.get("status") != "approved":
+            raise RuntimeError("A signed, approved Enterprise review is required.")
+        if approval.get("package_build_id") != data.get("package_build_id"):
+            raise RuntimeError("Enterprise approval references a different package build.")
+        if approval.get("destination") != destination_name:
+            raise RuntimeError("Enterprise approval references a different destination.")
+    elif "enterprise_approval" in data:
+        raise RuntimeError("Edge publication must not contain Enterprise approval.")
+
+    digest = hashlib.sha256(source.read_bytes()).hexdigest()
+    if package.get("sha256") != digest:
+        raise RuntimeError("Package SHA-256 does not match SEBA publication manifest.")
+    return manifest_path, signature_path
+
+
+def promote(source, destination, publication=None):
     destination.parent.mkdir(parents=True, exist_ok=True)
 
     if destination.exists() and not destination.is_dir():
@@ -123,6 +181,11 @@ def promote(source, destination):
             )
 
         shutil.copy2(source, target)
+
+        if publication:
+            manifest, manifest_signature = publication
+            shutil.copy2(manifest, Path(str(target) + ".viron.json"))
+            shutil.copy2(manifest_signature, Path(str(target) + ".viron.json.sig"))
 
         run([
             "xbps-rindex",
@@ -187,6 +250,10 @@ def main():
     )
     parser.add_argument("--target", required=True, choices=DESTINATIONS)
     parser.add_argument("--package", required=True, type=Path)
+    parser.add_argument("--manifest", type=Path, help="SEBA-issued publication manifest")
+    parser.add_argument("--manifest-signature", type=Path, help="Detached Ed25519 signature")
+    parser.add_argument("--seba-public-key", type=Path, help="Trusted SEBA Ed25519 public key")
+    parser.add_argument("--seba-key-id", help="Expected trusted SEBA key ID")
     args = parser.parse_args()
 
     source_argument = args.package.expanduser()
@@ -211,6 +278,25 @@ def main():
 
         verify_package(source, package_name, package_version)
 
+        publication_args = (
+            args.manifest, args.manifest_signature, args.seba_public_key, args.seba_key_id
+        )
+        if any(publication_args) and not all(publication_args):
+            raise ValueError("Manifest, detached signature, public key and key ID must be supplied together.")
+
+        publication = None
+        if all(publication_args):
+            manifest = args.manifest.expanduser().resolve()
+            manifest_signature = args.manifest_signature.expanduser().resolve()
+            public_key = args.seba_public_key.expanduser().resolve()
+            if not public_key.is_file():
+                raise RuntimeError(f"Trusted SEBA public key not found: {public_key}")
+            publication = validate_publication(
+                source, args.target, manifest, manifest_signature, public_key, args.seba_key_id
+            )
+        else:
+            print("Legacy promotion mode: no SEBA authorization manifest supplied.")
+
         if not KEY.is_file():
             raise RuntimeError(f"Signing private key not found: {KEY}")
 
@@ -230,7 +316,7 @@ def main():
         if input("\nType PROMOTE to continue: ") != "PROMOTE":
             sys.exit("Promotion cancelled.")
 
-        promote(source, destination)
+        promote(source, destination, publication)
 
     except (ValueError, RuntimeError, OSError, subprocess.CalledProcessError) as error:
         sys.exit(f"PROMOTION FAILED: {error}")
